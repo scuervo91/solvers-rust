@@ -39,6 +39,10 @@ pub fn gauss_partial_pivot(
         }
         b.swap(k, max_row);
 
+        if a[[k, k]].abs() < 1e-10 {
+            return Err(SolverError::DivisionByZero);
+        }
+
         // forward elimination loop 
         for i in k+1..n {
             let factor = a[[i, k]] / a[[k, k]];
