@@ -43,6 +43,10 @@ pub fn naive_gauss(
 
     let mut x = Array1::zeros(n);
 
+    if a[[0, 0]].abs() < 1e-10 {
+        return Err(SolverError::DivisionByZero);
+    }
+
     for k in 0..n {
         // forward elimination loop of the k-th column
         for i in k + 1..n {
@@ -98,7 +102,6 @@ mod tests {
     fn test_ok_naive_gauss() {
         let (a, b) = arr_1();
         let result = naive_gauss(&a, &b).unwrap();
-        // Chapra 9.5: x = [3, -2.5, 7]
         assert!((result.x[0] - 3.0).abs() < 1e-6);
         assert!((result.x[1] + 2.5).abs() < 1e-6);
         assert!((result.x[2] - 7.0).abs() < 1e-6);
