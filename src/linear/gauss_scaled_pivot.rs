@@ -31,7 +31,10 @@ pub fn gauss_scaled_pivot(
         // find the pivot element in the k-th column
         let mut max_row = k;
         for i in k + 1..n {
-            if (a[[i, k]].abs() / scales[i]) > (a[[max_row, k]].abs() / scales[max_row]) {
+            let ri = a[[i, k]].abs() / scales[i].max(1.0);
+            let rmax = a[[max_row, k]].abs() / scales[max_row].max(1.0);
+
+            if ri > rmax {
                 max_row = i;
             }
         }
