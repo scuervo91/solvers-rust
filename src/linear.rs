@@ -1,6 +1,7 @@
 use crate::conv::Convergence;
 use ndarray::Array1;
 pub mod gauss_partial_pivot;
+pub mod gauss_scaled_pivot;
 pub mod naive_gauss;
 
 #[derive(Debug, Clone, Default)]
