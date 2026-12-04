@@ -48,6 +48,9 @@ pub fn naive_gauss(
     }
 
     for k in 0..n {
+        if a[[k, k]].abs() < 1e10 {
+            return Err(SolverError::DivisionByZero);
+        }
         // forward elimination loop of the k-th column
         for i in k + 1..n {
             // compute factor for the i-th row

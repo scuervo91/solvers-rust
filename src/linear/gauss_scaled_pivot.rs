@@ -27,12 +27,16 @@ pub fn gauss_scaled_pivot(
 
     let mut scales = a.fold_axis(Axis(1), 0.0, |&acc: &f64, &x| acc.max(x.abs()));
 
+    if scales.iter().any(|&t| t == 0.0) {
+        return Err(SolverError::DivisionByZero);
+    }
+
     for k in 0..n {
         // find the pivot element in the k-th column
         let mut max_row = k;
         for i in k + 1..n {
-            let ri = a[[i, k]].abs() / scales[i].max(1.0);
-            let rmax = a[[max_row, k]].abs() / scales[max_row].max(1.0);
+            let ri = a[[i, k]].abs() / scales[i];
+            let rmax = a[[max_row, k]].abs() / scales[max_row];
 
             if ri > rmax {
                 max_row = i;
