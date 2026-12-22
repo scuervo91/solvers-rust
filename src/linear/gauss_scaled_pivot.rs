@@ -136,14 +136,13 @@ mod tests {
 
     #[test]
     fn test_scaled_pivot_varying_row_magnitudes() {
-        // Rows have very different ∞-norms; pivot uses |a[i,k]|/scale[i], not |a[i,k]| alone.
-        let x_true = array![1.0, -2.0, 3.0];
-        let a = array![[1e8, 1e8, 0.0], [1.0, 1.0, 1.0], [0.0, 0.0, 1e-6],];
+        // Row scales 100 vs 0.5: at k=0 partial picks row 0 (|50|), scaled picks row 1 (50/100 vs 0.5/0.5).
+        let x_true = array![1.0, 1.0];
+        let a = array![[50.0, 100.0], [0.5, 0.1]];
         let b = a.dot(&x_true);
         let result = gauss_scaled_pivot(&a, &b).unwrap();
-        for i in 0..3 {
-            assert!((result.x[i] - x_true[i]).abs() < 1e-4);
-        }
-        assert!(result.conv.residual_norm < 1e-4);
+        assert!((result.x[0] - 1.0).abs() < 1e-6);
+        assert!((result.x[1] - 1.0).abs() < 1e-6);
+        assert!(result.conv.residual_norm < 1e-10);
     }
 }
