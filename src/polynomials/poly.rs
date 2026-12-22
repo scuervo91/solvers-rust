@@ -11,6 +11,15 @@ impl Polynomial {
         return Self { coeffs };
     }
 
+    pub fn linear(x0: f64, y0: f64, x1:f64, y1: f64 ) -> Result<Self, SolverError> {
+        if x1 == x0 {
+            return Err(SolverError::InvalidInput("x1 and x0 cannot be the same".to_string()));
+        }
+        let slope: f64 = (y1 - y0) / (x1 - x0);
+        let b: f64 = y0 - (slope * x0);
+        return Ok(Self::new(vec![slope, b]))
+    }
+
     pub fn coeffs(&self) -> &[f64] {
         &self.coeffs
     }
