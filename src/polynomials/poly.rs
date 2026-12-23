@@ -31,8 +31,7 @@ impl Polynomial {
     }
 
     pub fn eval_at(&self, x: f64) -> f64 {
-        self
-            .coeffs
+        self.coeffs
             .iter()
             .fold(0.0, |acc, &coeff| (acc * x) + coeff)
     }

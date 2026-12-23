@@ -62,7 +62,7 @@ impl Interpolator for FittedLinearInterpolator {
                 }
             }
             ExtrapolationPolicy::Linear => {
-                let segment =if x < self.xs[0] {
+                let segment = if x < self.xs[0] {
                     &self.segments[0]
                 } else {
                     &self.segments[self.segments.len() - 1]
@@ -116,5 +116,18 @@ mod tests {
         assert_eq!(interpolator.eval(3000.0).unwrap(), 1.45);
         assert_eq!(interpolator.eval(5000.0).unwrap(), 1.25);
         assert_eq!(interpolator.eval(6000.0).unwrap(), 1.25);
+    }
+
+    #[test]
+    fn test_linear_interpolation_extrapolation_linear() {
+        let (xs, ys) = dataset1();
+
+        let interpolator = LinearInterpolator::new()
+            .policy(ExtrapolationPolicy::Linear)
+            .fit(&xs, &ys)
+            .unwrap();
+
+        assert!((interpolator.eval(500.0).unwrap() - 1.0).abs() < 1e-9);
+        assert!((interpolator.eval(5500.0).unwrap() - 1.20).abs() < 1e-9);
     }
 }
