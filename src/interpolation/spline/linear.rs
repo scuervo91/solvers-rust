@@ -32,7 +32,7 @@ impl LinearInterpolator {
         let mut segments = Vec::with_capacity(xs.len() - 1);
 
         for i in 0..xs.len() - 1 {
-            let poly = Polynomial::linear(xs[i], ys[i], xs[i + 1], ys[i + 1])?;
+            let poly = Polynomial::linear(0.0, ys[i], xs[i + 1]-xs[i], ys[i + 1])?;
             segments.push(poly);
         }
         Ok(FittedLinearInterpolator {
@@ -54,20 +54,20 @@ impl Interpolator for FittedLinearInterpolator {
         match policy {
             ExtrapolationPolicy::Clamp => {
                 if x < self.xs[0] {
-                    Ok(self.segments[0].eval_at(self.xs[0]))
+                    Ok(self.segments[0].eval_at(0.0))
                 } else {
                     let last_x = self.xs[self.xs.len() - 1];
                     let last_segment = &self.segments[self.segments.len() - 1];
-                    Ok(last_segment.eval_at(last_x))
+                    Ok(last_segment.eval_at(last_x - self.xs[self.xs.len() - 2]))
                 }
             }
             ExtrapolationPolicy::Linear => {
-                let segment = if x < self.xs[0] {
-                    &self.segments[0]
+                if x < self.xs[0] {
+                    Ok(self.segments[0].eval_at(x - self.xs[0]))
                 } else {
-                    &self.segments[self.segments.len() - 1]
-                };
-                Ok(segment.eval_at(x))
+                    let i = self.segments.len() -1;
+                    Ok(self.segments[i].eval_at(x - self.xs[i]))
+                }
             }
             ExtrapolationPolicy::Error => {
                 Err(SolverError::InvalidInput("x is out of range".to_string()))
@@ -88,7 +88,7 @@ impl Interpolator for FittedLinearInterpolator {
             .partition_point(|&xi| xi <= x)
             .saturating_sub(1)
             .min(self.segments.len() - 1);
-        Ok(self.segments[i].eval_at(x))
+        Ok(self.segments[i].eval_at(x - self.xs[i]))
     }
 }
 
