@@ -68,7 +68,7 @@ pub fn gauss_partial_pivot(
         r.iter().map(|v| v * v).sum::<f64>().sqrt()
     };
 
-    return Ok(LinearResult {
+    Ok(LinearResult {
         x,
         conv: Convergence {
             residual_norm,
@@ -76,7 +76,7 @@ pub fn gauss_partial_pivot(
             nfev: 0,
             approx_error: 0.0,
         },
-    });
+    })
 }
 
 #[cfg(test)]

@@ -55,7 +55,7 @@ where
         fx1 = fx;
     }
 
-    return Err(SolverError::NotConverged {
+    Err(SolverError::NotConverged {
         max_iter,
         result: RootResult {
             root: xr,
@@ -67,7 +67,7 @@ where
             },
             ..Default::default()
         },
-    });
+    })
 }
 
 #[cfg(test)]

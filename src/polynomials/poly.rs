@@ -8,7 +8,7 @@ pub struct Polynomial {
 
 impl Polynomial {
     pub fn new(coeffs: Vec<f64>) -> Self {
-        return Self { coeffs };
+        Self { coeffs }
     }
 
     pub fn linear(x0: f64, y0: f64, x1: f64, y1: f64) -> Result<Self, SolverError> {
@@ -19,7 +19,7 @@ impl Polynomial {
         }
         let slope: f64 = (y1 - y0) / (x1 - x0);
         let b: f64 = y0 - (slope * x0);
-        return Ok(Self::new(vec![slope, b]));
+        Ok(Self::new(vec![slope, b]))
     }
 
     pub fn coeffs(&self) -> &[f64] {
@@ -27,28 +27,28 @@ impl Polynomial {
     }
 
     pub fn order(&self) -> usize {
-        return self.coeffs.len() - 1;
+        self.coeffs.len() - 1
     }
 
     pub fn eval_at(&self, x: f64) -> f64 {
-        return self
+        self
             .coeffs
             .iter()
-            .fold(0.0, |acc, &coeff| (acc * x) + coeff);
+            .fold(0.0, |acc, &coeff| (acc * x) + coeff)
     }
 
     pub fn eval(&self, x: &[f64]) -> Vec<f64> {
-        return x.iter().map(|&x| self.eval_at(x)).collect();
+        x.iter().map(|&x| self.eval_at(x)).collect()
     }
 
     pub fn eval_diff_at(&self, x: f64) -> (f64, f64) {
-        return self.coeffs.iter().fold((0.0, 0.0), |(acc, dacc), &coeff| {
+        self.coeffs.iter().fold((0.0, 0.0), |(acc, dacc), &coeff| {
             ((acc * x) + coeff, (dacc * x) + acc)
-        });
+        })
     }
 
     pub fn eval_diff(&self, x: &[f64]) -> (Vec<f64>, Vec<f64>) {
-        return x.iter().map(|&x| self.eval_diff_at(x)).unzip();
+        x.iter().map(|&x| self.eval_diff_at(x)).unzip()
     }
 
     pub fn is_root(&self, x: f64, tol: Option<f64>) -> Result<bool, SolverError> {
@@ -61,7 +61,7 @@ impl Polynomial {
                 ));
             }
         };
-        return Ok(self.eval_at(x).abs() <= tol);
+        Ok(self.eval_at(x).abs() <= tol)
     }
 
     pub fn deflate_monomial(&self, t: f64) -> Result<Polynomial, SolverError> {
@@ -91,7 +91,7 @@ impl Polynomial {
             new_coeffs.push(coeff_i);
         }
 
-        return Ok(Polynomial::new(new_coeffs));
+        Ok(Polynomial::new(new_coeffs))
     }
 
     pub fn polsum(&self, other: &Polynomial) -> Result<Polynomial, SolverError> {
@@ -104,7 +104,7 @@ impl Polynomial {
             new_coeffs.push(coeff_i);
         }
 
-        return Ok(Polynomial::new(new_coeffs));
+        Ok(Polynomial::new(new_coeffs))
     }
 
     fn trim_leading_zeros(coeffs: &[f64]) -> Vec<f64> {
@@ -142,7 +142,7 @@ impl Polynomial {
 
         let q = Self::trim_leading_zeros(&q);
         let rem = Self::trim_leading_zeros(&r[w + 1..]);
-        return Ok((Polynomial::new(q), Polynomial::new(rem)));
+        Ok((Polynomial::new(q), Polynomial::new(rem)))
     }
 
     // Root Finding Section
@@ -189,7 +189,7 @@ impl Polynomial {
                         iterations: i,
                         nfev: i,
                         residual_norm: self.eval_at(x3).abs(),
-                        approx_error: approx_error,
+                        approx_error,
                     },
                     bracket: None,
                 });
@@ -200,19 +200,19 @@ impl Polynomial {
             x2 = x3;
         }
 
-        return Err(SolverError::NotConverged {
-            max_iter: max_iter,
+        Err(SolverError::NotConverged {
+            max_iter,
             result: RootResult {
                 root: x3,
                 conv: Convergence {
                     iterations: max_iter,
                     nfev: max_iter,
                     residual_norm: self.eval_at(x3).abs(),
-                    approx_error: approx_error,
+                    approx_error,
                 },
                 bracket: None,
             },
-        });
+        })
     }
 }
 
@@ -223,7 +223,7 @@ mod tests {
     // f5(x) = x^5 - 7x^4 - 3x^3 + 79x^2 - 46x - 120
     // coeffs are highest degree first (Horner)
     fn f5() -> Polynomial {
-        return Polynomial::new(vec![1.0, -7.0, -3.0, 79.0, -46.0, -120.0]);
+        Polynomial::new(vec![1.0, -7.0, -3.0, 79.0, -46.0, -120.0])
     }
 
     fn f2() -> Polynomial {

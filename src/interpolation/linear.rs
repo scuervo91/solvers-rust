@@ -3,16 +3,9 @@ use super::Interpolator;
 use crate::Polynomial;
 use crate::SolverError;
 
+#[derive(Default)]
 pub struct LinearInterpolator {
     policy: ExtrapolationPolicy,
-}
-
-impl Default for LinearInterpolator {
-    fn default() -> Self {
-        Self {
-            policy: ExtrapolationPolicy::default(),
-        }
-    }
 }
 
 impl LinearInterpolator {
@@ -61,24 +54,23 @@ impl Interpolator for FittedLinearInterpolator {
         match policy {
             ExtrapolationPolicy::Clamp => {
                 if x < self.xs[0] {
-                    return Ok(self.segments[0].eval_at(self.xs[0]));
+                    Ok(self.segments[0].eval_at(self.xs[0]))
                 } else {
                     let last_x = self.xs[self.xs.len() - 1];
                     let last_segment = &self.segments[self.segments.len() - 1];
-                    return Ok(last_segment.eval_at(last_x));
+                    Ok(last_segment.eval_at(last_x))
                 }
             }
             ExtrapolationPolicy::Linear => {
-                let segment: &Polynomial;
-                if x < self.xs[0] {
-                    segment = &self.segments[0];
+                let segment =if x < self.xs[0] {
+                    &self.segments[0]
                 } else {
-                    segment = &self.segments[self.segments.len() - 1];
-                }
-                return Ok(segment.eval_at(x));
+                    &self.segments[self.segments.len() - 1]
+                };
+                Ok(segment.eval_at(x))
             }
             ExtrapolationPolicy::Error => {
-                return Err(SolverError::InvalidInput("x is out of range".to_string()));
+                Err(SolverError::InvalidInput("x is out of range".to_string()))
             }
         }
     }
@@ -96,7 +88,7 @@ impl Interpolator for FittedLinearInterpolator {
             .partition_point(|&xi| xi <= x)
             .saturating_sub(1)
             .min(self.segments.len() - 1);
-        return Ok(self.segments[i].eval_at(x));
+        Ok(self.segments[i].eval_at(x))
     }
 }
 

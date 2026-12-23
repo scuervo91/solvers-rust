@@ -39,7 +39,7 @@ where
                 iterations: iter,
                 nfev: 2 + iter, // f(xl), f(xu), then one f(c) per iteration
                 residual_norm: fc.abs(),
-                approx_error: approx_error,
+                approx_error,
             };
             let result = RootResult {
                 root: c,
@@ -68,7 +68,7 @@ where
         conv,
         bracket: Some((xl, xu)),
     };
-    return Err(SolverError::NotConverged { max_iter, result });
+    Err(SolverError::NotConverged { max_iter, result })
 }
 
 #[cfg(test)]
@@ -86,7 +86,7 @@ mod tests {
         // v = velocity
 
         fn newton_second_law(c: f64, g: f64, m: f64, t: f64, v: f64) -> f64 {
-            return (g * m / c) * (1.0 - (-(c / m) * t).exp()) - v;
+            (g * m / c) * (1.0 - (-(c / m) * t).exp()) - v
         }
         let m: f64 = 68.1;
         let v: f64 = 40.0;

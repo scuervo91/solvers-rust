@@ -25,7 +25,7 @@ where
                 iterations: iter,
                 nfev: iter,
                 residual_norm,
-                approx_error: approx_error,
+                approx_error,
             };
             let result = RootResult {
                 root: xr,
@@ -35,7 +35,7 @@ where
             return Ok(result);
         }
     }
-    return Err(SolverError::NotConverged {
+    Err(SolverError::NotConverged {
         max_iter,
         result: RootResult {
             root: xr,
@@ -47,7 +47,7 @@ where
             },
             ..Default::default()
         },
-    });
+    })
 }
 
 #[cfg(test)]

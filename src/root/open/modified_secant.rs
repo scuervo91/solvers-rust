@@ -18,7 +18,7 @@ where
         x0 * (1.0 + epsilon)
     };
 
-    return secant(f, x0, x1, tol, max_iter);
+    secant(f, x0, x1, tol, max_iter)
 }
 
 #[cfg(test)]
