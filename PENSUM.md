@@ -38,18 +38,35 @@ Mark progress in `PROGRESS.md` (one line per session).
 
 ## Phase 1 — Linear systems (Chapra: linear algebraic equations)
 
-**A — Chapra:** Gauss elimination, pivoting, LU, Jacobi / Gauss–Seidel, norms & condition.  
-Optional bridge toward PDEs: **Thomas algorithm** (tridiagonal solver) — natural fit for 1D finite-difference stencils later in Phase ∞.
+> **Classical dense/direct methods — Chapra & Canale** (*Numerical Methods for Engineers*, Chapters 9–11).  
+> This phase lives in `src/linear/` and covers textbook dense solvers only.  
+> **Do not** put Krylov methods, CSR, SpMV, or ILU here — those belong to **Phase ∞** (`src/sparse/`, Yousef Saad).
 
-**B — Rust:** `ndarray` layouts, `Result` for singular matrices, `thiserror` variants, generics over `f64` first then trait `Float` later.
+**A — Chapra (Ch. 9–11):** classical dense/direct linear algebra:
+
+| Method | Role | Typical module |
+| --- | --- | --- |
+| **Gaussian elimination** | General dense `A x = b` — naive, **partial pivoting**, **scaled partial pivoting** | `src/linear/gauss.rs` (or similar) |
+| **LU decomposition** | Factor `A = LU` once; reuse for multiple RHS / determinants | `src/linear/lu.rs` |
+| **Cholesky decomposition** | Symmetric **positive-definite** systems (`A = L Lᵀ`); cheaper / more stable than general LU when SPD holds | `src/linear/cholesky.rs` |
+| **Thomas algorithm** | Tridiagonal special case — bridge to 1D FD stencils in Phase ∞ | `src/linear/thomas.rs` |
+| **Jacobi / Gauss–Seidel** | Basic dense iterative methods (Chapra); not sparse Krylov | `src/linear/iterative.rs` (or similar) |
+
+Also: norms & condition number (Chapra).
+
+**B — Rust:** `ndarray` layouts, `Result` for singular / non-SPD matrices, `thiserror` variants, generics over `f64` first then trait `Float` later.
 
 **C — Domain:** **steady material balance** as `A x = b` (species × units).
 
 Deliverable crate path:
 
 ```text
-src/linear/          # elimination, lu, iterative
-                     # optional: thomas (tridiagonal) as bridge to 1D PDEs
+src/linear/              # Classical dense/direct (Chapra & Canale, Ch. 9–11)
+  gauss.rs               # Gaussian elimination: naive, partial, scaled partial pivoting
+  lu.rs                  # LU decomposition (general dense)
+  cholesky.rs            # Cholesky (symmetric positive-definite)
+  thomas.rs              # Thomas tridiagonal (bridge → 1D PDEs)
+  iterative.rs           # Jacobi / Gauss–Seidel (basic dense iterative)
 bins/mbcli or src/bin/mb.rs
 examples/material_balance_mixer.rs
 ```
@@ -63,7 +80,7 @@ cargo run --bin mb -- solve --file cases/mixer_two_stream.json
 
 Case JSON: feeds, specs, unknowns tagged; build `A,b` in Rust; solve; report.
 
-**Done when:** LU + one iterative method + 2 textbook tests + 1 mixer/separator MB case via CLI.
+**Done when:** LU + Cholesky (SPD case) + one iterative method + 2 textbook tests + 1 mixer/separator MB case via CLI.
 
 ---
 
@@ -161,8 +178,15 @@ Each cycle = ~4–6 weeks at 3 days/week.
 
 Goal: grow from dense Phase-1 linear algebra into **sparse Krylov solvers** and a **1D→2D pressure-diffusivity** toy — the numerical core of single-phase (then multiphase) reservoir simulation. Do the steps **in order**; each depends on the previous.
 
+> **Boundary — Chapra dense vs Saad sparse**  
+> | Layer | Home | Reference | Methods |  
+> | --- | --- | --- | --- |  
+> | **Classical dense/direct** | `src/linear/` (Phase 1) | **Chapra & Canale**, Ch. 9–11 | Gauss, **LU**, **Cholesky**, Thomas, basic Jacobi/Gauss–Seidel |  
+> | **Advanced sparse iterative** | `src/sparse/` (Phase ∞.3) | **Yousef Saad**, *Iterative Methods for Sparse Linear Systems* | CSR, SpMV, **CG**, **BiCGSTAB**, Jacobi / **ILU(0)** preconditioning |  
+> Do not mix these: Phase-1 LU/Cholesky are *dense factorizations*; Phase-∞ ILU(0) is a *sparse incomplete* preconditioner for Krylov methods.
+
 > **Crank–Nicolson is a time-discretization scheme, not a linear solver.**  
-> Each CN (or Implicit Euler) step *assembles* a linear system; you then solve that system with Thomas (1D tridiagonal) or sparse CG / BiCGSTAB (2D/3D).
+> Each CN (or Implicit Euler) step *assembles* a linear system; you then solve that system with Thomas (1D tridiagonal, from Phase 1) or sparse CG / BiCGSTAB (2D/3D, from `src/sparse/`).
 
 #### Dependency chain (do not skip)
 
@@ -198,7 +222,7 @@ Wire through `src/lib.rs` like `linear`, `root`, etc. Keep PDE assembly separate
 
 #### Checklist (ordered)
 
-**∞.3a — Sparse foundation** *(depends on: Phase 1 dense comfort)*
+**∞.3a — Sparse foundation** *(depends on: Phase 1 dense comfort — Gauss / LU / Cholesky in `src/linear/`)*
 
 - [ ] **CSR** (`CsrMatrix`): row pointers, column indices, values; construct from COO or triplets; sanity checks (sorted cols optional but useful)
 - [ ] **SpMV**: `y = A * x` (and optionally `Aᵀ x`); this is the kernel every iterative solver needs
@@ -268,7 +292,7 @@ Wire through `src/lib.rs` like `linear`, `root`, etc. Keep PDE assembly separate
 
 | Day | Focus |
 | --- | --- |
-| **A** | Chapra § / Saad chapter → implement next checklist item + textbook/handmade tests |
+| **A** | Saad chapter (sparse) or Chapra §30 (PDE) → implement next checklist item + textbook/handmade tests |
 | **B** | Traits (`Preconditioner`, solver options), errors, benches (SpMV, CG iters vs precond) |
 | **C** | Diffusivity CLI or MB-network sparse case; log scheme + solver + iters in `PROGRESS.md` |
 
@@ -307,14 +331,16 @@ Not “finished Chapra.” You are prolific when you can, without fear:
 
 ## References
 
-- Chapra & Canale — *Numerical Methods for Engineers* (your edition’s chapter map)  
+**Classical dense/direct linear algebra (Phase 1 — `src/linear/`):**
+
+- Chapra & Canale — *Numerical Methods for Engineers*, **Chapters 9–11** (Gauss elimination & pivoting, **LU**, **Cholesky**, Thomas, Jacobi/Gauss–Seidel, norms & condition)  
 - The Rust Book + *Rust by Example* (Day B ammo)  
 - `ndarray` book / docs  
 - Optional: Himmelblau / Felder for MB problem ideas; Ahmed or Craft for decline forms  
 
-**Sparse linear algebra & iterative solvers (Phase ∞.3):**
+**Advanced sparse iterative solvers (Phase ∞.3 — `src/sparse/`):**
 
-- Yousef Saad — *Iterative Methods for Sparse Linear Systems* (2nd ed.)  
+- Yousef Saad — *Iterative Methods for Sparse Linear Systems* (2nd ed.) — CSR, SpMV, CG, BiCGSTAB, Jacobi/ILU(0)  
 - Trefethen & Bau — *Numerical Linear Algebra*  
 - Golub & Van Loan — *Matrix Computations*  
 
