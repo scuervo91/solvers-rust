@@ -13,6 +13,12 @@ pub enum SolverError {
     #[error("Failed to converge within {max_iter} iterations")]
     NotConverged { max_iter: usize, result: RootResult },
 
+    #[error("Iterative solver failed to converge within {max_iter} iterations (residual {residual_norm})")]
+    IterativeNotConverged {
+        max_iter: usize,
+        residual_norm: f64,
+    },
+
     #[error("Division by zero")]
     DivisionByZero,
 
