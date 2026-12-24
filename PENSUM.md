@@ -38,7 +38,8 @@ Mark progress in `PROGRESS.md` (one line per session).
 
 ## Phase 1 — Linear systems (Chapra: linear algebraic equations)
 
-**A — Chapra:** Gauss elimination, pivoting, LU, Jacobi / Gauss–Seidel, norms & condition.
+**A — Chapra:** Gauss elimination, pivoting, LU, Jacobi / Gauss–Seidel, norms & condition.  
+Optional bridge toward PDEs: **Thomas algorithm** (tridiagonal solver) — natural fit for 1D finite-difference stencils later in Phase ∞.
 
 **B — Rust:** `ndarray` layouts, `Result` for singular matrices, `thiserror` variants, generics over `f64` first then trait `Float` later.
 
@@ -48,6 +49,7 @@ Deliverable crate path:
 
 ```text
 src/linear/          # elimination, lu, iterative
+                     # optional: thomas (tridiagonal) as bridge to 1D PDEs
 bins/mbcli or src/bin/mb.rs
 examples/material_balance_mixer.rs
 ```
@@ -149,11 +151,126 @@ After Phase 5, loop:
 | --- | --- | --- |
 | ∞.1 | PDE intro / finite differences | 1D diffusion / pressure diffusivity toy |
 | ∞.2 | Stiff ODEs | CSTR / simple kinetics |
-| ∞.3 | Sparse linear | Big MB networks |
+| ∞.3 | Sparse linear | Big MB networks + reservoir grids |
 | ∞.4 | Uncertainty | Monte Carlo on MB inputs |
 | ∞.5 | Parallel cases | batch CLI over `cases/*.json` |
 
 Each cycle = ~4–6 weeks at 3 days/week.
+
+### Phase ∞.1 / ∞.3 — Sparse solvers & reservoir-simulation PDEs (detail)
+
+Goal: grow from dense Phase-1 linear algebra into **sparse Krylov solvers** and a **1D→2D pressure-diffusivity** toy — the numerical core of single-phase (then multiphase) reservoir simulation. Do the steps **in order**; each depends on the previous.
+
+> **Crank–Nicolson is a time-discretization scheme, not a linear solver.**  
+> Each CN (or Implicit Euler) step *assembles* a linear system; you then solve that system with Thomas (1D tridiagonal) or sparse CG / BiCGSTAB (2D/3D).
+
+#### Dependency chain (do not skip)
+
+```text
+CSR + SpMV
+    → CG (SPD)                    → Jacobi precond → ILU(0)
+    → BiCGSTAB (nonsymmetric)     ↗
+FD spatial stencil (1D, then 2D)
+    → Explicit / Implicit Euler time steps
+    → Crank–Nicolson time steps   (each step → linear solve above)
+```
+
+#### Module layout (match existing `src/<topic>/` style)
+
+```text
+src/sparse/
+  csr.rs          # CsrMatrix storage
+  spmv.rs         # sparse matrix–vector multiply
+  cg.rs           # Conjugate Gradient
+  bicgstab.rs     # BiCGSTAB
+  precond/
+    jacobi.rs     # diagonal preconditioner
+    ilu0.rs       # incomplete LU, zero fill-in
+
+src/pde/
+  fd1d.rs         # 1D finite-difference diffusivity / pressure
+  fd2d.rs         # 2D grid (optional after 1D works)
+  crank_nicolson.rs   # CN time discretization (assembles A,b per step)
+  # explicit_euler.rs / implicit_euler.rs as contrast partners
+```
+
+Wire through `src/lib.rs` like `linear`, `root`, etc. Keep PDE assembly separate from Krylov solvers — the PDE module *calls* `sparse`, it does not own CG.
+
+#### Checklist (ordered)
+
+**∞.3a — Sparse foundation** *(depends on: Phase 1 dense comfort)*
+
+- [ ] **CSR** (`CsrMatrix`): row pointers, column indices, values; construct from COO or triplets; sanity checks (sorted cols optional but useful)
+- [ ] **SpMV**: `y = A * x` (and optionally `Aᵀ x`); this is the kernel every iterative solver needs
+- [ ] Day B: zero-copy views where possible; `Result` for dimension mismatch; benches vs dense `ndarray` matvec on a banded test matrix
+- [ ] Day C: assemble a sparse incidence / network matrix from a toy MB graph (or a small 1D Laplacian)
+
+**Done when:** SpMV matches dense matvec on a handmade sparse matrix; one criterion bench.
+
+---
+
+**∞.3b — CG for SPD systems** *(depends on: CSR + SpMV)*
+
+- [ ] **Conjugate Gradient** for symmetric positive-definite `A x = b` (e.g. single-phase pressure / diffusivity with SPD transmissibility)
+- [ ] Convergence: residual norm, max iters, `thiserror` on non-convergence
+- [ ] Tests: Chapra-style small SPD systems + discrete 1D/2D Laplacian (known solution)
+- [ ] Day C: solve a steady single-phase pressure system on a tiny grid
+
+**Done when:** CG recovers the analytic solution of a 1D Poisson/Laplacian test within tol; fails loudly on a nonsymmetric `A` (or document “SPD assumed”).
+
+---
+
+**∞.3c — BiCGSTAB for nonsymmetric systems** *(depends on: CSR + SpMV; CG optional but good practice)*
+
+- [ ] **BiCGSTAB** for nonsymmetric sparse systems (e.g. multiphase flow with **upwind mobility / transmissibility** → nonsymmetric Jacobian / pressure matrix)
+- [ ] Same API shape as CG (tolerance, max iters, residual history optional `--trace`)
+- [ ] Tests: small nonsymmetric textbook systems; contrast with CG on an SPD case (both should work; BiCGSTAB is the fallback when SPD breaks)
+
+**Done when:** BiCGSTAB solves a nonsymmetric test that CG cannot; residual drops below tol.
+
+---
+
+**∞.3d — Preconditioners** *(depends on: CG and/or BiCGSTAB working unpreconditioned)*
+
+- [ ] **Jacobi (diagonal)** first: `M = diag(A)`; left-preconditioned CG / BiCGSTAB
+- [ ] Then **ILU(0)** (incomplete LU, zero fill-in) to accelerate on ill-conditioned reservoir grids
+- [ ] Day B: trait `Preconditioner { fn apply(&self, r, z) }` so solvers stay solver-agnostic
+- [ ] Day C: same grid, compare iteration counts: none → Jacobi → ILU(0)
+
+**Done when:** ILU(0)+CG (or BiCGSTAB) beats plain CG on a stretched/heterogeneous permeability toy by iteration count; one bench table in docs or `PROGRESS.md`.
+
+---
+
+**∞.1a — PDE intro: 1D pressure diffusivity** *(depends on: Phase 4 ODEs helpful; Thomas from Phase 1 ideal for 1D)*
+
+- [ ] Finite-difference spatial discretization of the 1D diffusivity / pressure equation
+- [ ] Time schemes as **contrasting labels** (Chapra §30.x family):
+  - **Explicit Euler** — easy, conditionally stable
+  - **Implicit Euler** — unconditionally stable, first-order in time
+  - **Crank–Nicolson** — average of explicit & implicit; **second-order in time**, unconditionally stable (Chapra §30.4)
+- [ ] Each implicit / CN step: assemble tridiagonal (1D) or sparse (later 2D) system → solve with **Thomas** or **sparse CG**
+- [ ] Day C: CLI sketch `pde diffusivity --scheme cn --nx 50 --dt 0.1 --t-end 10` → CSV pressure vs x,t
+
+**Done when:** CN 1D run matches a known analytic or manufactured solution better than Explicit Euler at the same Δt (order check); stability demo vs Explicit on a large Δt.
+
+---
+
+**∞.1b — 2D diffusivity / mini reservoir** *(depends on: ∞.1a + ∞.3a–d)*
+
+- [ ] 2D five-point (or similar) stencil → CSR matrix per time step
+- [ ] CN or Implicit Euler in time; **CG + Jacobi/ILU(0)** for the linear solve
+- [ ] Optional stretch: upwind transmissibility → nonsymmetric `A` → **BiCGSTAB**
+- [ ] Day C: tiny “well + closed boundary” pressure map; compare schemes
+
+**Done when:** 2D CN + sparse CG(+precond) produces a plausible pressure field; one fixture case under `cases/`.
+
+#### Suggested Day A/B/C rhythm for this track
+
+| Day | Focus |
+| --- | --- |
+| **A** | Chapra § / Saad chapter → implement next checklist item + textbook/handmade tests |
+| **B** | Traits (`Preconditioner`, solver options), errors, benches (SpMV, CG iters vs precond) |
+| **C** | Diffusivity CLI or MB-network sparse case; log scheme + solver + iters in `PROGRESS.md` |
 
 ---
 
@@ -194,4 +311,15 @@ Not “finished Chapra.” You are prolific when you can, without fear:
 - The Rust Book + *Rust by Example* (Day B ammo)  
 - `ndarray` book / docs  
 - Optional: Himmelblau / Felder for MB problem ideas; Ahmed or Craft for decline forms  
+
+**Sparse linear algebra & iterative solvers (Phase ∞.3):**
+
+- Yousef Saad — *Iterative Methods for Sparse Linear Systems* (2nd ed.)  
+- Trefethen & Bau — *Numerical Linear Algebra*  
+- Golub & Van Loan — *Matrix Computations*  
+
+**Reservoir simulation / PDEs (Phase ∞.1):**
+
+- Knut-Andreas Lie — *An Introduction to Reservoir Simulation Using MATLAB/GNU Octave*  
+- Optional: Aziz & Settari — *Petroleum Reservoir Simulation*  
 
