@@ -1,5 +1,5 @@
 use crate::SolverError;
-use ndarray::{Array1,Array2};
+use ndarray::{Array1, Array2};
 
 pub struct Plu {
     upper: Array2<f64>,
@@ -74,7 +74,10 @@ pub fn doolittle_plu_factor(a: &Array2<f64>) -> Result<Plu, SolverError> {
 }
 
 /// Partial row pivot on `work` only (same rule as Doolittle), updating `pivot`.
-fn permute_rows_partial_pivot(work: &mut Array2<f64>, pivot: &mut [usize]) -> Result<(), SolverError> {
+fn permute_rows_partial_pivot(
+    work: &mut Array2<f64>,
+    pivot: &mut [usize],
+) -> Result<(), SolverError> {
     let n = work.nrows();
     for k in 0..n {
         let mut max_row = k;
@@ -143,7 +146,7 @@ pub fn crout_plu_factor(a: &Array2<f64>) -> Result<Plu, SolverError> {
 
 pub fn lu_partial_pivot(a: &Array2<f64>, b: &Array1<f64>) -> Result<Array1<f64>, SolverError> {
     let plu: Plu = doolittle_plu_factor(a)?;
-    let n:usize = plu.pivot.len();
+    let n: usize = plu.pivot.len();
     let mut d: Array1<f64> = Array1::<f64>::zeros(n);
     d[0] = b[plu.pivot[0]];
     for i in 1..n {
@@ -156,20 +159,17 @@ pub fn lu_partial_pivot(a: &Array2<f64>, b: &Array1<f64>) -> Result<Array1<f64>,
 
     let mut x: Array1<f64> = Array1::<f64>::zeros(n);
 
-    x[n-1] = d[n-1] / plu.upper[[n-1, n-1]];
+    x[n - 1] = d[n - 1] / plu.upper[[n - 1, n - 1]];
 
-    for i in (0..n-1).rev() {
+    for i in (0..n - 1).rev() {
         let mut inner_sum = 0.0;
-        for j in i+1..n {
-            inner_sum += plu.upper[[i,j]] * x[j];
+        for j in i + 1..n {
+            inner_sum += plu.upper[[i, j]] * x[j];
         }
-        x[i] = (d[i] - inner_sum) / plu.upper[[i,i]];
+        x[i] = (d[i] - inner_sum) / plu.upper[[i, i]];
     }
     Ok(x)
-
 }
-
-
 
 #[cfg(test)]
 mod tests {
@@ -180,8 +180,8 @@ mod tests {
         a.shape() == b.shape() && a.iter().zip(b.iter()).all(|(a, b)| (a - b).abs() < tol)
     }
 
-    fn vectors_close(a: &Array1<f64>, b: &Array1<f64>, tol:f64) -> bool {
-        a.shape() == b.shape() && a.iter().zip(b.iter()).all(|(x,y)| (*x-*y).abs()<tol)
+    fn vectors_close(a: &Array1<f64>, b: &Array1<f64>, tol: f64) -> bool {
+        a.shape() == b.shape() && a.iter().zip(b.iter()).all(|(x, y)| (*x - *y).abs() < tol)
     }
 
     #[test]
@@ -238,7 +238,7 @@ mod tests {
         assert!(matrices_close(&c, &a, 1e-4));
         assert_eq!(plu.pivot, vec![1, 2, 0]);
     }
-    
+
     #[test]
     fn test_plu_factor2() {
         let a = array![[4.0, -2.0, 2.0], [2.0, 3.0, -1.0], [-2.0, 3.0, 3.0]];
@@ -265,14 +265,13 @@ mod tests {
         assert_eq!(plu.pivot, vec![1, 2, 0]);
     }
 
-
     #[test]
     fn test_lu_partial_pivot1() {
         let a = array![[3.0, -0.1, -0.2], [0.1, 7.0, -0.3], [0.3, -0.2, 10.0]];
         let b = array![7.85, -19.3, 71.4];
         let expected_result = array![3.0, -2.5, 7.00003];
-        let result = lu_partial_pivot(&a,&b).unwrap();
+        let result = lu_partial_pivot(&a, &b).unwrap();
 
-        assert!(vectors_close(&result, &expected_result,1e-4));
+        assert!(vectors_close(&result, &expected_result, 1e-4));
     }
 }
