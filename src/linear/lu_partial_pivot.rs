@@ -7,6 +7,11 @@ pub struct Plu {
     pivot: Vec<usize>,
 }
 
+pub enum PluMethod {
+    Doolittle,
+    Crout,
+}
+
 impl Plu {
     pub fn reconstruct_matrix(&self) -> Array2<f64> {
         let c: Array2<f64> = self.lower.dot(&self.upper);
@@ -18,6 +23,39 @@ impl Plu {
             }
         }
         a
+    }
+
+    pub fn inverse(&self) -> Result<Array2<f64>, SolverError> {
+        let n = self.pivot.len();
+        let mut inverse = Array2::<f64>::zeros((n, n));
+
+        let mut d = Array1::<f64>::zeros(n);
+
+        // Loop over n columns of invers, each iteration giveas as result one column of the inverse
+
+        for i in 0..n {
+            let mut eye_vector = Array1::<f64>::zeros(n);
+            eye_vector[i] = 1.0;
+
+            for j in 0..n {
+                let mut inner_sum = 0.0;
+                for k in 0..j {
+                    inner_sum += self.lower[[j, k]] * d[k];
+                }
+                d[j] = eye_vector[self.pivot[j]] - inner_sum;
+            }
+            let mut x = Array1::<f64>::zeros(n);
+
+            for k in (0..n).rev() {
+                let mut inner_sum = 0.0;
+                for l in k + 1..n {
+                    inner_sum += self.upper[[k, l]] * x[l];
+                }
+                x[k] = (d[k] - inner_sum) / self.upper[[k, k]];
+            }
+            inverse.column_mut(i).assign(&x);
+        }
+        Ok(inverse)
     }
 }
 
@@ -144,8 +182,16 @@ pub fn crout_plu_factor(a: &Array2<f64>) -> Result<Plu, SolverError> {
     })
 }
 
-pub fn lu_partial_pivot(a: &Array2<f64>, b: &Array1<f64>) -> Result<Array1<f64>, SolverError> {
-    let plu: Plu = doolittle_plu_factor(a)?;
+pub fn lu_partial_pivot(
+    a: &Array2<f64>,
+    b: &Array1<f64>,
+    method: PluMethod,
+) -> Result<Array1<f64>, SolverError> {
+    let plu = match method {
+        PluMethod::Doolittle => doolittle_plu_factor(a)?,
+        PluMethod::Crout => crout_plu_factor(a)?,
+    };
+
     let n: usize = plu.pivot.len();
     let mut d: Array1<f64> = Array1::<f64>::zeros(n);
     d[0] = b[plu.pivot[0]];
@@ -270,8 +316,18 @@ mod tests {
         let a = array![[3.0, -0.1, -0.2], [0.1, 7.0, -0.3], [0.3, -0.2, 10.0]];
         let b = array![7.85, -19.3, 71.4];
         let expected_result = array![3.0, -2.5, 7.00003];
-        let result = lu_partial_pivot(&a, &b).unwrap();
+        let result = lu_partial_pivot(&a, &b, PluMethod::Doolittle).unwrap();
 
         assert!(vectors_close(&result, &expected_result, 1e-4));
+    }
+
+    #[test]
+    fn test_plu_inverse1() {
+        let a = array![[3.0, -0.1, -0.2], [0.1, 7.0, -0.3], [0.3, -0.2, 10.0]];
+        let plu = doolittle_plu_factor(&a).unwrap();
+        let inverse = plu.inverse().unwrap();
+        let identity = Array2::<f64>::eye(3);
+        let product = a.dot(&inverse);
+        assert!(matrices_close(&product, &identity, 1e-4));
     }
 }
